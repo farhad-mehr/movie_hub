@@ -4,6 +4,7 @@ from crud.user.user_read_crud import UserRead
 from fastapi import HTTPException, status
 from sqlalchemy.exc import SQLAlchemyError
 from crud.enum.crud_enums import SearchBy_User
+from db.enums.roles_and_permissions import RoleEnum
 
 
 class UserGetService:
@@ -38,6 +39,23 @@ class UserGetService:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND, detail="user not found."
                 )
+            return users
+        except SQLAlchemyError as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Database error occurred: {str(e)}",
+            )
+
+        except Exception as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Unexpected error: {str(e)}",
+            )
+
+    def get_all_by_role(self, role: RoleEnum):
+        try:
+            users = self.user_get.get_users_by_role(role)
+
             return users
         except SQLAlchemyError as e:
             raise HTTPException(

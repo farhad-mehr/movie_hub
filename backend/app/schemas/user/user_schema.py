@@ -3,8 +3,8 @@ import re
 
 
 class UserCreateSchema(BaseModel):
-    fname: str = Field(..., min_length=2, max_length=50)
-    lname: str = Field(..., min_length=2, max_length=50)
+    first_name: str = Field(..., min_length=2, max_length=50)
+    last_name: str = Field(..., min_length=2, max_length=50)
     user_name: str = Field(..., min_length=4, max_length=25)
 
     email: EmailStr

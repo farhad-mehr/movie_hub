@@ -1,24 +1,20 @@
-from db.session import localsession
-from contextlib import contextmanager
-from core.roles_and_permissions import PermissionsEnum, RoleEnum, role_permission_mapper
-from crud.permission_crud.create_permission import PermissionCreate
-from models.authmodels.Permission import PermissionModel
-from typing import List
-from models.authmodels.Role import RoleModel
-from crud.user_crud.create_user import UserCreate
-from models.usermodels.user import UserModel
-from getpass import getpass
+from db.session import local_session
 from sqlalchemy.orm import Session
-from crud.role_crud.create_role import RoleCreate
-from schemas.user.user_schema import UserBuildSchema
-from crud.permission_crud.get_permission import PermissionGet, SearchBy as searchbyp
-from crud.role_crud.get_role import RoleGet, SearchBy as searchbyr
-from utils.hashing import Hash
+from db.enums.roles_and_permissions import RoleEnum, PermissionsEnum
+from services.pbac.permission_create_service import PermissionCreateService
+from contextlib import contextmanager
+from services.pbac.role_create_service import RoleCreateService
+from services.user.user_get_service import UserGetService
+from getpass import getpass
+from schemas.user.user_schema import UserCreateSchema
+from services.user.user_create_service import UserCreate
+from services.pbac.role_get_service import RoleGetService
+from crud.enum.crud_enums import SearchBy_Role
 
 
 @contextmanager
 def get_db_session():
-    db = localsession()
+    db = local_session()
     try:
         yield db
     finally:
@@ -29,57 +25,17 @@ class Seed:
     def __init__(self, db_s: Session) -> None:
         self.db_s = db_s
 
-    def __build_permissions(self) -> List[PermissionModel]:
-        p_list: List[PermissionModel] = []
-        for p in PermissionsEnum:
-            existing = PermissionGet(self.db_s).get_one(
-                search_by=searchbyp.NAME, value=p
-            )
-            if existing:
-                p_list.append(existing)
-                continue
-
-            p_list.append(
-                PermissionCreate(self.db_s).create_permission(
-                    permission_type=p, commit=False
-                )
-            )
-        return p_list
+    def __build_permissions(self):
+        PermissionCreateService(self.db_s).create(list(PermissionsEnum), commit_it=True)
 
     def __build_roles(self):
-        ps_in_db = self.__build_permissions()
-        roles_list: List[RoleModel] = []
-        ps_for_current_role: List[PermissionModel]
-
-        for r in role_permission_mapper:
-            ps_for_current_role = []
-            for p in ps_in_db:
-                if p.name in role_permission_mapper[r]:
-                    ps_for_current_role.append(p)
-            existing = RoleGet(db_session=self.db_s).get_one(
-                search_by=searchbyr.NAME, value=r
-            )
-            if existing:
-                roles_list.append(existing)
-                continue
-            roles_list.append(
-                RoleCreate(db_session=self.db_s).create_role(
-                    role_type=r, permissions_list=ps_for_current_role, commit=False
-                )
-            )
-        return roles_list
+        for r in list(RoleEnum):
+            RoleCreateService(self.db_s).create(role_type=r, commit_it=True)
 
     def __make_root(self):
 
-        if self.db_s.query(UserModel).first():
-            print("Data already exist.")
+        if UserGetService(self.db_s).get_all_by_role(RoleEnum.ROOT):
             return
-
-        roles_in_db = self.__build_roles()
-        root_role: RoleModel | None = None
-        for r in roles_in_db:
-            if r.name.value == RoleEnum.ROOT.value:
-                root_role = r
 
         email: str = input("enter a valid email.").strip()
         password1: str
@@ -94,23 +50,15 @@ class Seed:
                 print("proccess Ended.")
                 return
 
-        data = UserBuildSchema(
-            fname="_",
-            lname="_",
+        data = UserCreateSchema(
+            first_name="_",
+            last_name="_",
             email=email,
-            password=Hash.hash(password1),
+            password=password1,
             user_name="root",
         )
-
-        if not root_role:
-            self.db_s.rollback()
-            raise Exception("Failed to create role for ROOT user")
-        self.db_s.flush()
-
-        UserCreate(db_session=self.db_s).create_user(
-            user_data=data, role=root_role, commit=False
-        )
-        print(f"your credentials are:\nuser_name:{data.user_name} \nemail:{data.email}")
+        RoleGetService(self.db_s).get_role(searchby=SearchBy_Role.name, v="root")
+        # UserCreate(self.db_s).create()
 
     def init_db(self):
         try:

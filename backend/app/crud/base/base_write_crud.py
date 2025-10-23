@@ -1,6 +1,6 @@
 from typing import Generic, TypeVar, Type, Dict, Any
 from sqlalchemy.orm import Session
-from sqlalchemy.exc import SQLAlchemyError, IntegrityError
+from sqlalchemy.exc import SQLAlchemyError
 from core.exceptions.db_exceptions import DatabaseException
 
 ModelType = TypeVar("ModelType")
@@ -19,17 +19,13 @@ class BaseWrite(Generic[ModelType]):
                 self.db_s.commit()
                 self.db_s.refresh(obj)
             return obj
-        except IntegrityError as e:
-            self.db_s.rollback()
-            # logger.error(f"Integrity error while creating {self.model_class.__name__}: {e}")
-            raise DatabaseException("Integrity constraint violated")
 
         except SQLAlchemyError as e:
             self.db_s.rollback()
-            # logger.exception(f"SQLAlchemy error in {self.model_class.__name__}: {e}")
+            print(f"logger:{str(e)}")
             raise DatabaseException("Database operation failed")
 
         except Exception as e:
             self.db_s.rollback()
-            # logger.exception(f"Unexpected error in create() for {self.model_class.__name__}: {e}")
+            print(f"logger:{str(e)}")
             raise DatabaseException("Unexpected error occurred during creation")

@@ -5,6 +5,7 @@ class SearchBy_User(str, Enum):
     EMAIL = "email"
     ID = "id"
     USERNAME = "user_name"
+    ROLE = "role"
 
 
 class SearchBy_Rank(str, Enum):

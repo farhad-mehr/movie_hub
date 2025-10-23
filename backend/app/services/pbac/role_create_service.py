@@ -1,10 +1,11 @@
 from sqlalchemy.orm import Session
 from crud.enum.crud_enums import SearchBy_Role
 from fastapi import HTTPException, status
-from db.enums.roles_and_permissions import RoleEnum
+from db.enums.roles_and_permissions import RoleEnum, role_permission_mapper
 from crud.role.role_read_crud import RoleRead
 from crud.role.role_write_crud import RoleWrite
 from sqlalchemy.exc import SQLAlchemyError
+from services.pbac.permission_create_service import PermissionCreateService
 
 
 class RoleCreateService:
@@ -20,11 +21,13 @@ class RoleCreateService:
                 value=role_type,
             )
             if role:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="permission already existed.",
-                )
-            return self.role_write.create({"name": permission_type}, commit=commit_it)
+                return role
+            pers_for_role = PermissionCreateService(self.db_s).create(
+                role_permission_mapper[role_type], commit_it
+            )
+            role = self.role_write.create({"name": role_type}, commit=commit_it)
+            role.permissions = pers_for_role
+            return role
         except SQLAlchemyError as e:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
